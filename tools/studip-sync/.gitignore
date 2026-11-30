@@ -1,3 +1,4 @@
 .env
 Uni/
 __pycache__/
+.browser-profile/

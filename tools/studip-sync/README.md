@@ -20,12 +20,20 @@ Uni/
    ```
 2. **API-Key holen:** auf <https://platform.claude.com> → *API Keys* → Key erstellen, ein paar Dollar Guthaben aufladen.
    (Wichtig: Ein Claude-Pro-Abo enthält **keine** API-Nutzung – die API wird separat nach Verbrauch abgerechnet.)
-3. `.env.example` zu `.env` kopieren und ausfüllen (Stud.IP-URL, Login, API-Key).
-4. Testlauf ohne Downloads:
+3. `.env.example` zu `.env` kopieren und ausfüllen (API-Key, GoodNotes, Mail). Für Passau ist Stud.IP schon eingetragen.
+4. **Einmal einloggen** (Uni Passau / alle Unis mit Microsoft- oder SSO-Login):
+   ```bash
+   playwright install chromium
+   python studip_sync.py --login
+   ```
+   Ein Browserfenster geht auf. Log dich mit `deinezimkennung@ads.uni-passau.de` ein, bestätige MFA und
+   setz den Haken bei **„Angemeldet bleiben“**. Danach meldet das Skript dich bei jedem Lauf unsichtbar
+   automatisch an. Wenn Microsoft dich irgendwann abmeldet, sagt dir das Skript Bescheid → einfach nochmal `--login`.
+5. Testlauf ohne Downloads:
    ```bash
    python studip_sync.py --dry-run
    ```
-5. Echter Lauf:
+6. Echter Lauf:
    ```bash
    python studip_sync.py              # Download + Zusammenfassungen für neue Dateien
    python studip_sync.py --no-summary # nur Download
@@ -70,13 +78,9 @@ Eine typische Vorlesung mit ~50 Folien sind grob 100.000 Input-Tokens + ~3.000 O
 Das Skript zeigt nach jedem Lauf die echten Kosten an. Folienlastige PDFs (viele Bilder) kosten mehr,
 reine Text-Skripte weniger. `MAX_SUMMARIES_PER_RUN` schützt vor Überraschungen.
 
-## Login klappt nicht (401)?
+## Login klappt nicht?
 
-Das Skript nutzt die offizielle Stud.IP-JSON:API mit deinem normalen Login. Bei Unis mit
-**Single-Sign-On (Shibboleth)** funktioniert das oft nicht. Dann:
-
-1. Im Browser bei Stud.IP einloggen.
-2. Entwicklertools (F12) → *Speicher/Application* → *Cookies* → Wert von `Seminar_Session` kopieren.
-3. In der `.env`: `STUDIP_COOKIE=Seminar_Session=<wert>` (Cookie läuft irgendwann ab → dann erneuern).
-
-Falls deine Uni die JSON:API komplett deaktiviert hat, bekommst du einen 404 – dann kurz Bescheid geben.
+- **„Automatischer Login fehlgeschlagen“** → Die Microsoft-Anmeldung ist abgelaufen: `python studip_sync.py --login` und neu einloggen.
+- **401 mit `STUDIP_AUTH=password`** → Deine Uni nutzt Single-Sign-On. Stell auf `STUDIP_AUTH=browser` um.
+- **404** → Deine Uni hat die Stud.IP-JSON:API vielleicht abgeschaltet. Dann kurz Bescheid geben.
+- Das Browser-Profil in `.browser-profile/` enthält deine Anmeldung. Gib es nicht weiter und lad es nicht hoch (ist in `.gitignore`).

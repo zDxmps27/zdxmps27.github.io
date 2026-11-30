@@ -122,7 +122,14 @@ class StudIP:
                 return data, included
 
     def me(self) -> dict:
-        return self.get("users/me")["data"]
+        try:
+            return self.get("users/me")["data"]
+        except requests.HTTPError as e:
+            # Viele Unis haben Stud.IP unter /studip – einmal dort probieren.
+            if e.response.status_code == 404 and not self.api.endswith("/studip/jsonapi.php/v1"):
+                self.api = self.api.replace("/jsonapi.php/v1", "/studip/jsonapi.php/v1")
+                return self.get("users/me")["data"]
+            raise
 
     def courses(self, user_id: str) -> list[dict]:
         memberships, included = self.get_all(
@@ -235,6 +242,8 @@ def main() -> None:
     ap.add_argument("--no-summary", action="store_true", help="keine KI-Zusammenfassungen")
     ap.add_argument("--backlog", action="store_true",
                     help="auch bereits heruntergeladene PDFs ohne Zusammenfassung zusammenfassen")
+    ap.add_argument("--login", action="store_true",
+                    help="einmalig im Browser einloggen (für Unis mit SSO/MFA, z. B. Passau)")
     ap.add_argument("--env", default=str(SCRIPT_DIR / ".env"), help="Pfad zur .env-Datei")
     args = ap.parse_args()
 
@@ -256,7 +265,13 @@ def main() -> None:
     state_file = out_dir / ".studip_state.json"
     state: dict = json.loads(state_file.read_text()) if state_file.exists() else {}
 
-    studip = StudIP(base_url, cfg("STUDIP_USER"), cfg("STUDIP_PASSWORD"), cfg("STUDIP_COOKIE"))
+    cookie = cfg("STUDIP_COOKIE")
+    if args.login or cfg("STUDIP_AUTH", "password").lower() == "browser":
+        from browser_login import get_session
+        cookie, base_url = get_session(base_url, interactive=args.login)
+        if args.login:
+            return
+    studip = StudIP(base_url, cfg("STUDIP_USER"), cfg("STUDIP_PASSWORD"), cookie)
     me = studip.me()
     print(f"Eingeloggt als {me['attributes'].get('formatted-name', me['id'])}")
 

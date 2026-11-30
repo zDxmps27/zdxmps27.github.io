@@ -4,3 +4,5 @@ anthropic>=2.14
 fpdf2>=2.8
 markdown>=3.5
 pypdf>=5.0
+# Browser-Login (Unis mit SSO/MFA, z. B. Passau): danach einmal "playwright install chromium"
+playwright>=1.45
