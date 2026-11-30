@@ -8,7 +8,8 @@ Uni/
 └── MA101 Mathe I/
     └── Vorlesungen/
         ├── VL01 Mengen.pdf
-        └── VL01 Mengen - Zusammenfassung.md   ← TL;DR, Kernaussagen, Begriffe, Formeln, Prüfungsfragen
+        ├── VL01 Mengen - Zusammenfassung.md   ← TL;DR, Kernaussagen, Begriffe, Formeln, Prüfungsfragen
+        └── VL01 Mengen (GoodNotes).pdf        ← Zusammenfassung + Folien, geht per Mail an GoodNotes
 ```
 
 ## Setup (einmalig, ~5 Minuten)
@@ -33,6 +34,18 @@ Uni/
 
 > **Tipp für den ersten Lauf:** Beim allerersten Mal sind *alle* Dateien „neu“. Wenn du nicht direkt das ganze
 > Semester zusammenfassen willst, starte mit `--no-summary` und lass danach nur neue Uploads zusammenfassen.
+
+## Direkt in GoodNotes 📓
+
+Neue PDFs werden automatisch an deine **„E-Mail an Goodnotes“-Adresse** geschickt und landen in GoodNotes in der **Inbox**.
+Standardmäßig (`GOODNOTES_MODE=merge`) bekommst du **ein Dokument: Zusammenfassung vorne, Folien dahinter**. So kannst du
+direkt auf die Folien schreiben und hast das Wichtigste immer auf Seite 1.
+
+1. GoodNotes → Einstellungen → **E-Mail an Goodnotes** → Adresse kopieren → in der `.env` bei `GOODNOTES_EMAIL` eintragen.
+2. Ein Absender-Mailkonto in der `.env` eintragen (`SMTP_*`). Mit **Gmail** brauchst du ein
+   [App-Passwort](https://myaccount.google.com/apppasswords) (2-Faktor muss an sein). Dein normales Passwort geht nicht.
+   Uni-Mail geht auch, meistens mit `SMTP_PORT=587`.
+3. Fertig. Jede Datei wird nur einmal geschickt. Dateien über 20 MB werden übersprungen (E-Mail-Limit).
 
 ## Automatisch laufen lassen
 

@@ -1,2 +1,6 @@
 requests>=2.31
 anthropic>=2.14
+# GoodNotes-Export
+fpdf2>=2.8
+markdown>=3.5
+pypdf>=5.0

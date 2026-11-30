@@ -300,26 +300,35 @@ def main() -> None:
 
     print(f"\n✅ {len(new_files)} neue/geänderte Dateien.")
 
-    if not summarize or args.dry_run:
+    if args.dry_run:
         return
 
+    summarized: list[tuple[Path, str]] = []
+    if summarize:
+        summarized = run_summaries(client, model, new_files, out_dir, args.backlog,
+                                   summary_filter, max_summaries)
+
+    if cfg("GOODNOTES_EMAIL"):
+        send_new_to_goodnotes(new_files, summarized, state, state_file)
+
+
+def run_summaries(client, model, new_files, out_dir, backlog, summary_filter, max_summaries):
     candidates = list(new_files)
-    if args.backlog:  # alle vorhandenen PDFs ohne Zusammenfassung
+    if backlog:  # alle vorhandenen PDFs ohne Zusammenfassung
         known = {p for p, _ in candidates}
         for p in sorted(out_dir.rglob("*.pdf")):
-            if p not in known:
+            if p not in known and not p.name.endswith((GN_SUFFIX, " - Zusammenfassung.pdf")):
                 candidates.append((p, p.relative_to(out_dir).parts[0]))
     pdfs = [(p, t) for p, t in candidates
             if p.suffix.lower() == ".pdf" and summary_filter.search(p.name)
-            and (args.backlog is False or not summary_path(p).exists())]
+            and (not backlog or not summary_path(p).exists())]
     if len(pdfs) > max_summaries:
         print(f"⚠  {len(pdfs)} PDFs gefunden, fasse nur {max_summaries} zusammen "
               f"(MAX_SUMMARIES_PER_RUN). Den Rest holst du mit `--backlog` nach.")
         pdfs = pdfs[:max_summaries]
 
-    tin = tout = 0
+    done, tin, tout = [], 0, 0
     for pdf, course_title in pdfs:
-        out = summary_path(pdf)
         if pdf.stat().st_size > 30 * 1024 * 1024:
             print(f"  ⏭  {pdf.name}: größer als 30 MB, übersprungen")
             continue
@@ -329,7 +338,8 @@ def main() -> None:
         except Exception as e:  # noqa: BLE001 – ein Fehler soll nicht den ganzen Lauf stoppen
             print(f"     ! Fehler: {e}")
             continue
-        out.write_text(text + "\n", encoding="utf-8")
+        summary_path(pdf).write_text(text + "\n", encoding="utf-8")
+        done.append((pdf, course_title))
         tin, tout = tin + i, tout + o
         time.sleep(1)
 
@@ -337,7 +347,52 @@ def main() -> None:
         pin, pout = PRICES.get(model, (0, 0))
         cost = tin / 1e6 * pin + tout / 1e6 * pout
         print(f"\n💸 Tokens: {tin:,} rein / {tout:,} raus ≈ ${cost:.2f} ({model})")
+    return done
 
+
+GN_SUFFIX = " (GoodNotes).pdf"
+
+
+def send_new_to_goodnotes(new_files, summarized, state, state_file):
+    """Neue PDFs (+ Zusammenfassung) per E-Mail in die GoodNotes-Inbox schicken."""
+    import goodnotes
+
+    mode = cfg("GOODNOTES_MODE", "merge")  # merge | separate | only-summary
+    sent = state.setdefault("_goodnotes_sent", {})
+    todo = {p: t for p, t in new_files if p.suffix.lower() == ".pdf"}
+    todo.update(dict(summarized))
+    if not todo:
+        return
+    print(f"\n📓 Sende {len(todo)} PDF(s) an GoodNotes …")
+
+    for pdf, course in todo.items():
+        md = summary_path(pdf)
+        stamp = f"{pdf.stat().st_mtime_ns}:{md.exists()}"
+        if sent.get(str(pdf)) == stamp:
+            continue
+        files = [pdf]
+        if md.exists():
+            sum_pdf = goodnotes.summary_to_pdf(
+                md.read_text(encoding="utf-8"),
+                pdf.with_name(pdf.stem + " - Zusammenfassung.pdf"), pdf.stem)
+            if mode == "merge":
+                files = [goodnotes.merge_pdfs(sum_pdf, pdf, pdf.with_name(pdf.stem + GN_SUFFIX))]
+            elif mode == "only-summary":
+                files = [sum_pdf]
+            else:
+                files = [sum_pdf, pdf]
+        size = sum(f.stat().st_size for f in files)
+        if size > 20 * 1024 * 1024:
+            print(f"  ⏭  {pdf.name}: zu groß für E-Mail ({size // 2**20} MB)")
+            continue
+        try:
+            goodnotes.send_to_goodnotes(files, f"[{course}] {pdf.stem}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! {pdf.name}: Senden fehlgeschlagen: {e}")
+            continue
+        print(f"  ✉  {pdf.name}")
+        sent[str(pdf)] = stamp
+        state_file.write_text(json.dumps(state, indent=1))
 
 if __name__ == "__main__":
     main()
